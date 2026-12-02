@@ -51,6 +51,28 @@ python uart_test.py            # surowy test łącza UART (wysyła tekst; ESP32 
 python vdeo_search.py          # sprawdzenie, które /dev/video* działają
 ```
 
+### Autostart (systemd)
+
+`rpi/follow-me.service` uruchamia `main.py --no-display` po starcie systemu,
+restartuje go po błędzie i zawieszeniu (watchdog 15 s).
+
+```bash
+sudo cp rpi/follow-me.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now follow-me
+journalctl -u follow-me -f        # logi
+sudo systemctl stop follow-me     # zatrzymanie (np. przed ręcznym uruchomieniem main.py)
+```
+
+### Dioda statusu (GPIO26, pin 37)
+
+| Dioda | Znaczenie |
+|-------|-----------|
+| zgaszona | program nie działa |
+| wolne miganie | start (model, kamera, UART) |
+| szybkie miganie | działa, nikogo nie widzi (stop) |
+| świeci ciągle | wykrywa człowieka |
+
 ## Dokumentacja
 
 - [`docs/protocol.md`](docs/protocol.md) – protokół komunikacji RPi ↔ ESP32

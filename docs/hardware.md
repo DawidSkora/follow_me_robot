@@ -41,5 +41,6 @@ Poziomy logiczne 3,3 V po obu stronach; nie łącz pinów 5 V ani 3,3 V między 
 
 - Kamera USB (UVC, Xiongmai): `/dev/video0` (indeks 0 w `cv2.VideoCapture`); `/dev/video1` to węzeł metadanych. `rpi/vdeo_search.py` pomaga znaleźć właściwy indeks. Czasem przy starcie zgłasza błąd USB (`uvcvideo ... probe control -110`); kolejne uruchomienie zwykle działa.
 - UART: `/dev/ttyAMA0` (GPIO14/15), włączony przez `dtparam=uart0=on` w `/boot/firmware/config.txt`. `/dev/serial0` wskazuje na `ttyAMA10` (złącze debug) – nie używać.
+- Dioda statusu: GPIO26 (pin 37) → rezystor → LED → GND (aktywna stanem wysokim), sterowana przez `rpi/status_led.py` (libgpiod). Znaczenie stanów: README, sekcja "Dioda statusu".
 - Użytkownik musi należeć do grupy `dialout`.
 - Dostęp po ssh: alias `pi-admin` (host `badgerhause`, użytkownik `adminbadger`); venv w `~/venv`; kod w `~/workspace/follow_me_car/rpi`.

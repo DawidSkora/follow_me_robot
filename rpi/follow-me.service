@@ -1,0 +1,19 @@
+[Unit]
+Description=Follow-me robot
+After=dev-ttyAMA0.device
+Wants=dev-ttyAMA0.device
+
+[Service]
+User=adminbadger
+WorkingDirectory=/home/adminbadger/workspace/follow_me_robot/rpi
+ExecStart=/home/adminbadger/venv/bin/python -u main.py --no-display
+Restart=always
+RestartSec=2
+# main.py pings the watchdog every frame; a hung program is killed and restarted
+NotifyAccess=main
+WatchdogSec=15
+# status LED (GPIO26) off whenever the program is not running
+ExecStopPost=+/usr/bin/pinctrl set 26 op dl
+
+[Install]
+WantedBy=multi-user.target

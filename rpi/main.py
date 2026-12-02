@@ -1,8 +1,9 @@
-import argparse, cv2, signal, sys, time, os
+import argparse, cv2, signal, socket, sys, time, os
 from enum import Enum
 from ultralytics import YOLO
 from collections import deque
 from car_link import CarLink, DEFAULT_PORT
+from status_led import StatusLed, LedState, DEFAULT_PIN as LED_PIN
 
 FRAME_SIZE = 320
 DIRECTION_MARGIN = 50
@@ -28,6 +29,20 @@ DIRECTION_TO_COMMAND = {
     Direction.STOP_NO_DETECTION: "s",
     Direction.STOP_MIN_DISTANCE: "s",
 }
+
+
+def sd_notify(message: str):
+    """Send a message to systemd (watchdog ping). No-op when not run by systemd."""
+    addr = os.environ.get("NOTIFY_SOCKET")
+    if not addr:
+        return
+    if addr.startswith("@"):
+        addr = "\0" + addr[1:]
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
+            sock.sendto(message.encode(), addr)
+    except OSError:
+        pass
 
 
 def prepare_model():
@@ -62,10 +77,20 @@ def main():
     parser.add_argument("--port", default=DEFAULT_PORT, help="UART port to the ESP32")
     parser.add_argument("--no-uart", action="store_true", help="run detection only, do not drive the car")
     parser.add_argument("--no-display", action="store_true", help="no preview window (e.g. over ssh); print status to stdout instead")
+    parser.add_argument("--led-pin", type=int, default=LED_PIN, help="BCM GPIO of the status LED (default: %(default)s)")
     args = parser.parse_args()
     # make SIGTERM (e.g. `timeout`) run the finally block, which sends stop
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
 
+    led = StatusLed(args.led_pin)
+    led.set(LedState.STARTING)
+    try:
+        run(args, led)
+    finally:
+        led.close()
+
+
+def run(args, led):
     link = None if args.no_uart else CarLink(args.port)
     model = prepare_model()
 
@@ -89,7 +114,7 @@ def main():
             frame_area = frame_height * frame_width
             frame_center_x = frame_width // 2
         
-            results = model(frame, imgsz=FRAME_SIZE, classes=[0])
+            results = model(frame, imgsz=FRAME_SIZE, classes=[0], verbose=False)
             annotated_frame = results[0].plot()
         
             boxes = results[0].boxes
@@ -125,6 +150,8 @@ def main():
         
             if link:
                 link.send(DIRECTION_TO_COMMAND[direction])
+            led.set(LedState.IDLE if direction is Direction.STOP_NO_DETECTION else LedState.TRACKING)
+            sd_notify("WATCHDOG=1")
 
             if args.no_display:
                 if time.time() - last_print > 1.0:
